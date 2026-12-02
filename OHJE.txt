@@ -1,0 +1,4 @@
+Käynnistä: python server.py (Python 3).
+Avaa http://localhost:8000. Samassa lähiverkossa muut voivat käyttää palvelinkoneen IP-osoitetta ja porttia 8000, jos palomuuri sallii.
+Eri verkoista pelaamiseen julkaise kansio Pythonia tukevassa palvelussa, käynnistyskomento python server.py. Jaa julkinen HTTPS-osoite ja huonekoodi.
+Huoneet ovat palvelimen muistissa ja katoavat uudelleenkäynnistyksessä. Käytä yhtä palvelinprosessia. Tämä on prototyyppi, ei kovennettu julkinen palvelu.
