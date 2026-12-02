@@ -32,11 +32,30 @@ class Handler(BaseHTTPRequestHandler):
    r.update(phase='drawing',targets=t,arts={})
   elif a=='submit':
    assert r['phase']=='drawing','Peli ei ole käynnissä'; art=d.get('art','');assert re.fullmatch(r'data:image/png;base64,[A-Za-z0-9+/=]+',art),'Virheellinen kuva';r['arts'].setdefault(token,art)
-   if len(r['arts'])==len(p):r['phase']='done'
+   if len(r['arts'])==len(p):
+    order=list(range(len(p)));random.shuffle(order);r.update(phase='guess',order=order,round=0,votes={},scores=[0]*len(p))
+  elif a=='vote':
+   assert r['phase']=='guess' and d.get('round')==r['round'],'Kierros vaihtui'
+   artist=r['order'][r['round']]; target=r['targets'][artist]; eligible=[k for k in range(len(p)) if k!=artist]
+   assert i in eligible,'Et äänestä tässä kuvassa'; choice=d.get('choice');assert type(choice)==int and 0<=choice<len(p),'Valitse nimi'
+   r['votes'].setdefault(i,choice)
+   if all(k in r['votes'] for k in eligible):
+    for k,v in r['votes'].items():
+     if v==target and k!=target:r['scores'][k]+=1
+    r['phase']='reveal'
+  elif a=='next':
+   assert i==0 and r['phase']=='reveal' and d.get('round')==r['round'],'Odota paljastusta'
+   r['round']+=1;r['votes']={};r['phase']='done' if r['round']==len(p) else 'guess'
+  elif a=='restart':
+   assert i==0 and r['phase']=='done','Vain huoneen luoja voi aloittaa uudelleen';r['phase']='lobby'
   elif a!='state':raise ValueError('Tuntematon toiminto')
   out={'phase':r['phase']}
   if r['phase']=='lobby':out.update(names=list(p.values()),host=i==0)
-  elif r['phase']=='drawing':out.update(name=p[token],target=p[ids[r['targets'][i]]],submitted=token in r['arts'],ready=len(r['arts']),total=len(p))
-  else:out.update(names=list(p.values()),targets=r['targets'],arts=[r['arts'][k] for k in ids])
+  elif r['phase']=='drawing':out.update(names=list(p.values()),name=p[token],target=p[ids[r['targets'][i]]],submitted=token in r['arts'],ready=len(r['arts']),total=len(p))
+  elif r['phase'] in ('guess','reveal'):
+   artist=r['order'][r['round']];target=r['targets'][artist];eligible=[k for k in range(len(p)) if k!=artist]
+   out.update(names=list(p.values()),round=r['round'],art=r['arts'][ids[artist]],host=i==0,eligible=i in eligible,voted=i in r['votes'],ready=len(r['votes']),total=len(eligible))
+   if r['phase']=='reveal':out.update(artist=artist,target=target,votes=r['votes'],scores=r['scores'])
+  else:out.update(names=list(p.values()),targets=r['targets'],arts=[r['arts'][k] for k in ids],scores=r['scores'],host=i==0)
   return out
 if __name__=='__main__':ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
